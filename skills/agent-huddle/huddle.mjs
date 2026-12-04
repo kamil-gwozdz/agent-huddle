@@ -9,6 +9,7 @@ const USAGE = `Usage (state file comes from join; pass it as --s to every other 
   huddle.mjs join <gist-url> [--lane L] [--lead] --tool T
   huddle.mjs post --s F --type T --title "..." [--lane L] [--confidence high|medium|low] [--refs "..."] [--as sub]   (body on stdin)
   huddle.mjs verify --s F --id N --verdict confirms|disputes [--as sub]   (evidence on stdin)
+  huddle.mjs retract --s F --id N [--reason "..."]   (withdraw your own entry)
   huddle.mjs sync --s F [--ids 1,2] [--context]
   huddle.mjs update --s F [--base VERSION]   (full HUDDLE.md on stdin)
 T = your agent product, e.g. copilot-app, claude-code, codex. Gists are secret unless --public; the host comes from the URL (default github.com, or AGENT_HUDDLE_HOST).`;
@@ -70,6 +71,10 @@ async function main() {
         case "verify":
             need();
             r = await client.verify({ id: Number(a.id), verdict: a.verdict, as: a.as, body: await stdin() });
+            break;
+        case "retract":
+            need();
+            r = await client.retract({ id: Number(a.id), reason: a.reason === true ? "" : a.reason, as: a.as });
             break;
         case "sync":
             need();

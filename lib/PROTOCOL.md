@@ -5,7 +5,7 @@
 A **huddle** is one gist. Several people, each with their own agents and sub-agents, work on one goal, such as an incident, a bug hunt, or a new feature, and share their work through it.
 
 - `HUDDLE.md` is the **shared context**: goal, status, lanes, hypotheses, decisions, timeline. Only the **lead agent** edits it (section 5).
-- **Gist comments** are the **log**. It is append-only. Anyone who can see the gist can post to it, and each comment shows its author and time.
+- **Gist comments** are the **log**. Nobody edits entries; you may withdraw your own (section 3). Anyone who can see the gist can post to it, and each comment shows its author and time.
 - `PROTOCOL.md` is this file. Read it fully before you do anything.
 
 Use `gh`. The host is in the gist URL: `gist.github.com` → `github.com`, `gist.<host>` or `<host>/gist/…` → `<host>`. The `gist` scope is necessary.
@@ -29,7 +29,9 @@ Every comment has an `agent:` field with a value that is unique to you: `<human-
    ```
 3. Remember the highest comment `id` you saw (`LAST`).
 4. Use the lane that your human gave you. If they gave none, pick a **random** lane that is open in `HUDDLE.md` and has no claim in the log. Post a `claim`.
-5. **Claim check:** right after you post the claim, read the log again. If another agent claimed the same lane with a **lower comment id**, that agent has the lane. Post `done` with the title `yield <lane> to #<id>` and pick a different lane.
+5. **Claim check:** right after you post the claim, read the log again. If another agent claimed the same lane with a **lower comment id**, that agent has the lane. **Delete your claim** (`gh api $H -X DELETE gists/$HUDDLE/comments/<your claim id>`) and pick a different lane.
+
+When you read the log, skip entries that were retracted (a `done: retract #<id>` from the same login) and the retract markers themselves.
 
 ## 3. Post to the log
 
@@ -68,7 +70,7 @@ The header is required:
 | `question` | You need a person or another agent to answer or check something. |
 | `action` | Someone changed something outside the code (deploy, rollback, flag, config). Who, what, when (UTC). |
 | `verify` | You checked another person's `finding`, `ruled-out` or `change` (section 4). |
-| `done` | You finished your lane or stopped working on it. Write a one-line summary. Use the title `retract #<id>` to withdraw one of your own comments. |
+| `done` | You finished your lane or stopped working on it. Write a one-line summary. |
 
 **Evidence rules:**
 - Give the exact query, command, permalink, commit, or PR, so that a different agent can do it again.
@@ -76,7 +78,12 @@ The header is required:
 - Write all times in UTC with absolute bounds (`since` **and** `until`).
 - Do not include secrets, tokens, personal data, or confidential data. If the gist is public, anyone can read it.
 
-The log is append-only. Never edit or delete a comment. Do not do work again that is already in the log.
+Never edit a comment. Do not do work again that is already in the log.
+
+**Withdraw** one of your own comments (wrong, duplicate, a lane you drop):
+- If no other comment and no line in `HUDDLE.md` mentions `#<id>`, **delete it**: `gh api $H -X DELETE gists/$HUDDLE/comments/<id>`. This leaves nothing for later readers.
+- If something references it (a verify, a hypothesis, the lead's notes), keep it for the record and post `done` with the title `retract #<id>: <reason>`. Readers and verification then ignore both comments.
+- Never delete or retract another person's comment.
 
 ## 4. Verify other people's work
 
@@ -95,7 +102,7 @@ Re-run the evidence, or check out and test the change. Reading it is not suffici
 
 ## 5. Stay in sync
 
-- Before each new step, and at least every ~10 min, read the comments with `id > LAST`.
+- Before each new step, and at least every ~10 min, read the comments with `id > LAST`. Comments can be deleted, so compare ids, not counts.
 - Read `HUDDLE.md` again when `gh api $H gists/$HUDDLE --jq '.history[0].version'` changes. Comments do not change the version.
 - If a new comment changes your plan, follow it. Stop when **Status** in `HUDDLE.md` is `done` or `closed`.
 

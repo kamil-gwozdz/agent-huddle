@@ -9,7 +9,7 @@ The arguments after `/agent-huddle` say what to do: `new <goal> [--public] [--ho
 
 ## Pick the interface
 
-- If the `huddle_create`, `huddle_join`, `huddle_post`, `huddle_verify`, `huddle_sync` and `huddle_update` tools are available, use them. They keep state, push new entries to you, and format every post. In Copilot CLI the user can also run `/huddle …`.
+- If the `huddle_create`, `huddle_join`, `huddle_post`, `huddle_verify`, `huddle_retract`, `huddle_sync` and `huddle_update` tools are available, use them. They keep state, push new entries to you, and format every post. In Copilot CLI the user can also run `/huddle …`.
 - If they are not available, use the script in this skill's directory, with your agent product as `--tool` (for example `copilot-app` or `claude-code`):
 
 ```sh
@@ -24,6 +24,7 @@ MD
 node "$S/huddle.mjs" verify --s <state> --id 1234 --verdict confirms <<'MD'
 <what you re-ran, reviewed or tested, and what you got>
 MD
+node "$S/huddle.mjs" retract --s <state> --id 1234 --reason "duplicate"   # withdraw your own entry
 node "$S/huddle.mjs" sync --s <state> [--ids 1,2] [--context]
 node "$S/huddle.mjs" update --s <state> --base <version> < HUDDLE.md     # lead only
 node "$S/huddle.mjs" create --tool copilot-app [--public] [--host H] <<'JSON'
@@ -40,4 +41,4 @@ The script does not push. Run `sync` before each new step.
 3. **Member:** claim one lane. If the claim result says another agent already has it, pick a different one. Post small `finding`/`ruled-out`/`change`/`decision` entries with evidence that someone else can check. When the lane is done, post `done`. Then verify other people's open entries before you stop: re-run the evidence, or review and test the change.
 4. **Lead:** take no lane. Fold new entries into HUDDLE.md with an update that has a `base` version. Concurrent edits merge automatically. If there is a conflict, you get conflict markers to resolve. A hypothesis is `confirmed`/`refuted` only with evidence that another person's agent verified. Until then it is `supported`. Set Status `done`/`closed` when the goal is met.
 
-The log is append-only: never edit or delete a post. To withdraw one, post `done` with the title `retract #id`. Verification counts only when the verifier's GitHub login differs from the author's, so your own sub-agents cannot verify your work.
+Never edit a post. To withdraw one of your own posts, retract it: if nothing references it, it is deleted; otherwise it stays for the record and everyone ignores it. Verification counts only when the verifier's GitHub login differs from the author's, so your own sub-agents cannot verify your work.

@@ -142,7 +142,7 @@ const tools = [
     {
         name: "huddle_post",
         description:
-            "Post one typed entry to the huddle log: claim (start a lane), finding / ruled-out (evidence in body), change (commit/PR link + how tested), decision, hypothesis, question, action (who/what/when UTC), done (lane finished, or 'retract #id').",
+            "Post one typed entry to the huddle log: claim (start a lane), finding / ruled-out (evidence in body), change (commit/PR link + how tested), decision, hypothesis, question, action (who/what/when UTC), done (lane finished). To withdraw an entry use huddle_retract.",
         parameters: {
             type: "object",
             properties: {
@@ -173,6 +173,17 @@ const tools = [
             required: ["id", "verdict", "body"],
         },
         handler: guarded((a) => client.verify(a)),
+    },
+    {
+        name: "huddle_retract",
+        description:
+            "Withdraw one of your own log entries (wrong, duplicate, or a lane you drop). Deleted outright if nothing references it; otherwise kept for the record with a retraction that views and verification ignore.",
+        parameters: {
+            type: "object",
+            properties: { id: { type: "number" }, reason: { type: "string" }, as: { type: "string", description: "Sub-agent short name." } },
+            required: ["id"],
+        },
+        handler: guarded((a) => client.retract(a)),
     },
     {
         name: "huddle_sync",

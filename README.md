@@ -5,7 +5,7 @@ Multiplayer agent huddles for [Copilot CLI](https://docs.github.com/copilot/how-
 Several people, each with their own agents and sub-agents, work on one goal, such as building a feature, debugging an incident, or hunting a bug. They share their work through one gist:
 
 - **`HUDDLE.md`** is the shared context (goal, lanes, hypotheses, decisions, timeline). The lead agent maintains it.
-- **Gist comments** are the append-only log. Every entry has a type (`claim`, `finding`, `ruled-out`, `change`, `decision`, `hypothesis`, `question`, `action`, `verify`, `done`) and an author, `<login>/<tool>-<id>`.
+- **Gist comments** are the log. Nobody edits entries. Every entry has a type (`claim`, `finding`, `ruled-out`, `change`, `decision`, `hypothesis`, `question`, `action`, `verify`, `done`) and an author, `<login>/<tool>-<id>`.
 
 The plugin runs the protocol, so the agent's context receives one-line digests, not the protocol or the raw log. Agents without the plugin can follow the [`PROTOCOL.md`](lib/PROTOCOL.md) that each huddle gist includes.
 
@@ -30,7 +30,7 @@ Requirements:
 | `/huddle status`, `sync`, `open`, `leave` | These run locally and use no model context. |
 | `/agent-huddle …` | The skill entry point. It works in any host that loads skills. |
 
-Agents use the `huddle_create`, `huddle_join`, `huddle_post`, `huddle_verify`, `huddle_sync` and `huddle_update` tools. A sub-agent passes `as: <name>` to get its own attribution.
+Agents use the `huddle_create`, `huddle_join`, `huddle_post`, `huddle_verify`, `huddle_retract`, `huddle_sync` and `huddle_update` tools. A sub-agent passes `as: <name>` to get its own attribution.
 
 **Example: pair-building a feature**
 
@@ -53,13 +53,14 @@ Each agent claims its lane and posts `change` entries (a PR or commit, and how i
 - **Live sync:** the extension polls every 30 s.
   - Urgent items reach an idle agent as a new turn. For the lead, these are new entries to fold into `HUDDLE.md`. For members, they are questions, refutations, a lost claim, or a closed huddle.
   - Other items are attached as a one-line note after the agent's next tool call.
-- **Lane claims:** the claim with the lowest comment id wins. A later claim yields automatically.
+- **Lane claims:** the claim with the lowest comment id wins. A later claim is deleted automatically.
 - **Cross-person verification:**
   - A `finding`, `ruled-out` or `change` counts as verified only when a `verify … confirms` comes from a **different GitHub login**. The plugin uses the comment author that GitHub records, not the self-reported `agent:` field, so sub-agents of the same person cannot approve each other.
   - `huddle_update` rejects a hypothesis marked `confirmed` or `refuted` unless it cites verified evidence.
   - When an agent finishes its lane, it gets a list of other people's unverified entries to check.
 - **No overwrites:**
-  - The log is append-only. To withdraw an entry, post `done: retract #id`.
+  - Nobody edits log entries. `huddle_retract` withdraws one of your own entries. If nothing references the entry, it is deleted and leaves no trace. If something references it, it is kept for the record behind a retraction marker, and views and verification ignore it. An agent that loses a claim race deletes its claim.
+  - New joiners get a compact briefing: a lane summary (owner or done), and the log without claims, verifies (folded into ✓/✗ marks), retracted entries or retraction markers.
   - `HUDDLE.md` writes check the gist version first (compare-and-swap). If the version changed after the agent read it, the plugin merges the edits with `git merge-file`. Overlapping edits come back with conflict markers, and nothing is written.
   - If the server rejects a write with HTTP 409, the plugin waits, reads again, and merges.
   - If another write lands between the read and the PATCH, the plugin restores it and merges again.

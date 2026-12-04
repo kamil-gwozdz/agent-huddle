@@ -13,7 +13,9 @@ function fakeGistServer() {
         g.snapshots.set(version, structuredClone(g.files));
         g.history.unshift({ version, user: { login }, committed_at: new Date().toISOString() });
     };
-    const view = (g) => ({ id: g.id, owner: { login: g.owner }, files: structuredClone(g.files), history: structuredClone(g.history), comments: g.comments.length });
+    let clock = 0;
+    const touch = (g) => (g.updated_at = `t${++clock}`);
+    const view = (g) => ({ id: g.id, owner: { login: g.owner }, files: structuredClone(g.files), history: structuredClone(g.history), comments: g.comments.length, updated_at: g.updated_at });
     const forUser = (login) => async (path, { method = "GET", body } = {}) => {
         const [p, q = ""] = path.split("?");
         const parts = p.split("/");
@@ -38,12 +40,21 @@ function fakeGistServer() {
             }
             for (const [k, v] of Object.entries(body.files)) g.files[k] = { content: v.content };
             snapshot(g, login);
+            touch(g);
             return view(g);
         }
         if (parts[2] === "comments" && method === "POST") {
             const c = { id: nextComment++, user: { login }, body: body.body, created_at: new Date().toISOString() };
             g.comments.push(c);
+            touch(g);
             return c;
+        }
+        if (parts[2] === "comments" && method === "DELETE") {
+            const i = g.comments.findIndex((c) => c.id === Number(parts[3]));
+            if (i < 0) throw new Error("404");
+            if (g.comments[i].user.login !== login) throw new Error("403");
+            g.comments.splice(i, 1);
+            return null;
         }
         if (parts[2] === "comments") {
             const params = new URLSearchParams(q);
@@ -184,8 +195,11 @@ test("second claim on a lane yields to the first", async () => {
     const c1 = await carol.post({ type: "claim", title: "mine", lane: "db" });
     const c2 = await dave.post({ type: "claim", title: "mine too", lane: "db" });
     assert.match(c1.text, /You own lane "db"/);
-    assert.match(c2.text, /already claimed by carol\//);
+    assert.match(c2.text, /already claimed by carol\/.*your claim was withdrawn/);
     assert.equal(dave.state.lane, null);
+    const bodies = [...server.gists.values()][0].comments.map((c) => c.body);
+    assert.equal(bodies.filter((b) => b.startsWith("### claim")).length, 1);
+    assert.equal(bodies.some((b) => /yield/.test(b)), false);
 });
 
 test("finishing a lane lists other people's unverified findings", async () => {
@@ -242,4 +256,52 @@ test("a change needs another person's review before it counts as verified", asyn
     assert.equal((await bob.verify({ id, verdict: "confirms", body: "lgtm", as: "reviewer" })).ok, false);
     const r = await aliceMember.verify({ id, verdict: "confirms", body: "checked out PR, ran make test: pass" });
     assert.match(r.text, /now verified/);
+});
+
+test("retracting an unreferenced entry deletes it; a referenced one keeps a hidden marker", async () => {
+    const { server, bob, aliceMember } = await setup();
+    await bob.post({ type: "claim", title: "db" });
+    const typo = Number((await bob.post({ type: "finding", title: "typo", body: "oops" })).text.match(/#(\d+)/)[1]);
+    const r1 = await bob.retract({ id: typo, reason: "typo" });
+    assert.match(r1.text, /Deleted #\d+/);
+    assert.equal([...server.gists.values()][0].comments.some((c) => c.id === typo), false);
+
+    const f = Number((await bob.post({ type: "finding", title: "p99 doubled", body: "query X" })).text.match(/#(\d+)/)[1]);
+    await aliceMember.verify({ id: f, verdict: "confirms", body: "re-ran X" });
+    assert.equal((await aliceMember.retract({ id: f })).ok, false);
+    const r2 = await bob.retract({ id: f, reason: "wrong window" });
+    assert.match(r2.text, /Kept #\d+ for the record \(referenced by #\d+\)/);
+    await bob.syncLog();
+    assert.equal(bob.ver().has(f), false);
+});
+
+test("a newcomer's briefing hides claim races, retractions and verifies", async () => {
+    const { server, bob, aliceMember, url } = await setup();
+    const dave = client(server, "dave");
+    await dave.join(url);
+    await bob.post({ type: "claim", title: "db" });
+    await dave.post({ type: "claim", title: "db too", lane: "db" });
+    const f = Number((await bob.post({ type: "finding", title: "p99 doubled", body: "query X" })).text.match(/#(\d+)/)[1]);
+    await aliceMember.verify({ id: f, verdict: "confirms", body: "re-ran X" });
+    const bad = Number((await bob.post({ type: "finding", title: "wrong guess", body: "y" })).text.match(/#(\d+)/)[1]);
+    await aliceMember.verify({ id: bad, verdict: "disputes", body: "no" });
+    await bob.retract({ id: bad, reason: "disputed" });
+
+    const erin = client(server, "erin");
+    const b = await erin.join(url);
+    assert.match(b, /Lanes:\n- db: bob\/copilot-cli-\w+ \(#\d+\)/);
+    assert.match(b, /p99 doubled/);
+    assert.match(b, /✓alice/);
+    for (const noise of [/wrong guess/, /retract #/, /yield/, /### claim|claim \{db\}/, /verify \{/]) assert.doesNotMatch(b, noise);
+});
+
+test("sync notices a new comment even when a deletion keeps the count unchanged", async () => {
+    const { bob, aliceMember } = await setup();
+    await bob.post({ type: "claim", title: "db" });
+    const x = Number((await bob.post({ type: "finding", title: "temp", body: "x" })).text.match(/#(\d+)/)[1]);
+    await aliceMember.sync();
+    await bob.retract({ id: x });
+    await bob.post({ type: "finding", title: "replacement", body: "y" });
+    const r = await aliceMember.sync();
+    assert.match(r.text, /replacement/);
 });

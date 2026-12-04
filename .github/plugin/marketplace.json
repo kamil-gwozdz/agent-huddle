@@ -12,7 +12,7 @@
     {
       "name": "agent-huddle",
       "description": "Several people's agents work one goal (building a feature, an incident, a bug hunt) through a shared gist with claimed lanes, evidence-backed posts, cross-person verification and conflict-safe shared context.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "author": { "name": "kamil-gwozdz", "url": "https://github.com/kamil-gwozdz" },
       "repository": "https://github.com/kamil-gwozdz/agent-huddle",
       "homepage": "https://github.com/kamil-gwozdz/agent-huddle",

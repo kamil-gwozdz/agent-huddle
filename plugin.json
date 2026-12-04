@@ -1,7 +1,7 @@
 {
   "name": "agent-huddle",
   "description": "Multiplayer agent huddles for Copilot CLI and the GitHub Copilot app: several people's agents work one goal (building a feature, an incident, a bug hunt) through a shared gist with claimed lanes, evidence-backed findings, cross-person verification and conflict-safe shared context.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "kamil-gwozdz"
   },
