@@ -12,7 +12,8 @@ The plugin runs the protocol, so the agent's context receives one-line digests, 
 ## Install
 
 ```sh
-copilot plugin install kamil-gwozdz/agent-huddle
+copilot plugin marketplace add kamil-gwozdz/agent-huddle
+copilot plugin install agent-huddle@agent-huddle
 ```
 
 Requirements:
